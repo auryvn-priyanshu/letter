@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For Ria | The Infinite Letter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Great+Vibes&family=Lora:ital@0;1&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #d4af37;
+            --paper: #fdfaf0;
+            --ink: #1a2a3a;
+            --warm-bg: #0d0b09;
+            --shadow: rgba(0, 0, 0, 0.6);
+            --petal: #ffb7c5;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+            background: var(--warm-bg);
+            font-family: 'Playfair Display', serif;
+            color: var(--paper);
+            cursor: none;
+        }
+
+        /* --- Cinematic Overlays --- */
+        .overlay { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
+        .vignette { background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.8) 100%); }
+        .film-grain { background: url('https://www.transparenttextures.com/patterns/stardust.png'); opacity: 0.04; animation: grain 0.5s steps(1) infinite; }
+        .light-leak { background: linear-gradient(45deg, rgba(212, 175, 55, 0.05) 0%, transparent 50%, rgba(212, 175, 55, 0.05) 100%); mix-blend-mode: screen; }
+
+        @keyframes grain { 0% { transform: translate(0,0); } 50% { transform: translate(-5%, -5%); } 100% { transform: translate(5%, 5%); } }
+
+        #ambient-canvas { position: fixed; inset: 0; z-index: 1; }
+        #cursor { position: fixed; width: 24px; height: 24px; border: 1.5px solid var(--gold); border-radius: 50%; pointer-events: none; z-index: 9999; mix-blend-mode: difference; transition: transform 0.1s ease-out; }
+
+        /* --- STAGE 1: The 3D Envelope --- */
+        #viewport {
+            position: fixed;
+            width: 100vw;
+            height: 100vh;
+            perspective: 2000px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .envelope-container {
+            position: relative;
+            width: 420px;
+            height: 280px;
+            transform-style: preserve-3d;
+            transition: transform 1.2s cubic-bezier(0.2, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .envelope {
+            position: absolute;
+            inset: 0;
+            background: #e6dec9;
+            transform-style: preserve-3d;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.6);
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+        }
+
+        .flap {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #dcd2b8;
+            clip-path: polygon(0 0, 100% 0, 50% 50%);
+            transform-origin: top;
+            transition: transform 1s ease-in-out;
+            z-index: 3;
+        }
+
+        .envelope.open .flap { transform: rotateX(180deg); z-index: 1; }
+
+        .pocket {
+            position: absolute;
+            inset: 0;
+            background: #e6dec9;
+            clip-path: polygon(0 0, 50% 50%, 100% 0, 100% 100%, 0 100%);
+            z-index: 2;
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+        }
+
+        .envelope-text {
+            position: absolute;
+            bottom: 40px; width: 100%; text-align: center;
+            font-family: 'Dancing Script', cursive; font-size: 1.8rem;
+            color: #7a6c50; z-index: 4; text-shadow: 1px 1px 2px rgba(255,255,255,0.5);
+        }
+
+        /* --- STAGE 2: The Letter Stage --- */
+        #letter-stage {
+            position: relative;
+            width: 100%;
+            background: rgba(13, 11, 9, 0.98);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            z-index: 50;
+            padding: 80px 20px;
+            opacity: 0;
+            transition: opacity 2s ease;
+        }
+
+        .paper {
+            background: var(--paper);
+            width: 100%;
+            max-width: 850px;
+            padding: 100px;
+            color: var(--ink);
+            box-shadow: 0 0 80px rgba(0,0,0,0.4);
+            position: relative;
+            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
+            margin-bottom: 50px;
+        }
+
+        .handwriting { font-family: 'Great Vibes', cursive; font-size: 2.4rem; line-height: 1.6; margin-bottom: 30px; opacity: 0; transform: translateY(20px); transition: 1s; }
+        .handwriting.visible { opacity: 1; transform: translateY(0); }
+
+        .poem-section {
+            font-family: 'Lora', serif;
+            font-style: italic;
+            text-align: center;
+            font-size: 1.4rem;
+            line-height: 2;
+            margin: 60px 0;
+            color: #444;
+            border-left: 2px solid var(--gold);
+            padding-left: 20px;
+        }
+
+        /* --- Games & Interactive Elements --- */
+        .game-card {
+            background: rgba(255,255,255,0.5);
+            border: 1px dashed var(--gold);
+            border-radius: 12px;
+            padding: 40px;
+            margin: 40px 0;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .game-title { font-family: 'Playfair Display'; font-weight: bold; text-transform: uppercase; letter-spacing: 3px; font-size: 0.9rem; margin-bottom: 25px; text-align: center; color: #888; }
+
+        /* Scramble Box */
+        .scramble-box { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; min-height: 100px; padding: 20px; background: #f0f0f0; border-radius: 8px; }
+        .word-token { background: white; padding: 8px 16px; border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); cursor: grab; font-family: 'Lora'; }
+        .word-token.dragging { opacity: 0.3; }
+
+        /* Constellation Game */
+        #constellation-game {
+            width: 100%;
+            height: 300px;
+            background: #111;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+        .star-point { position: absolute; width: 6px; height: 6px; background: white; border-radius: 50%; box-shadow: 0 0 10px white; z-index: 5; }
+
+        /* Flower Collector */
+        .flower-bed { position: relative; height: 150px; display: flex; justify-content: space-around; align-items: flex-end; }
+        .flower { font-size: 2rem; cursor: pointer; transition: 0.3s; filter: grayscale(1); }
+        .flower:hover { transform: scale(1.4) rotate(10deg); filter: grayscale(0); }
+        .flower.collected { filter: grayscale(0); animation: pulse 1s infinite alternate; }
+
+        /* Ink Blot Art */
+        #ink-blot-canvas {
+            width: 100%;
+            height: 250px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            cursor: crosshair;
+        }
+
+        /* Melody Spheres */
+        .melody-container { height: 200px; display: flex; justify-content: center; align-items: center; gap: 20px; }
+        .sphere { width: 50px; height: 50px; border-radius: 50%; background: var(--gold); opacity: 0.3; cursor: pointer; transition: 0.5s; display: flex; justify-content: center; align-items: center; color: white; font-size: 0.7rem; }
+        .sphere:hover { opacity: 1; transform: scale(1.2); box-shadow: 0 0 20px var(--gold); }
+
+        /* Polaroid Scratch */
+        .polaroid { width: 280px; background: white; padding: 15px 15px 50px 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); margin: 0 auto; transform: rotate(-3deg); position: relative; }
+        .scratch-area { width: 250px; height: 250px; background: #333; position: relative; overflow: hidden; }
+        .polaroid-caption { font-family: 'Dancing Script'; margin-top: 15px; text-align: center; font-size: 1.2rem; color: #444; }
+
+        /* --- NEW: COMPASS --- */
+        .compass-wrap { display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .compass { width: 150px; height: 150px; border: 2px solid var(--gold); border-radius: 50%; position: relative; transition: transform 0.1s; cursor: grab; background: rgba(255,255,255,0.8); }
+        .needle { position: absolute; top: 10%; left: 50%; width: 4px; height: 40%; background: red; transform-origin: bottom center; margin-left: -2px; }
+        .compass-val { font-family: 'Lora'; font-size: 0.8rem; text-align: center; margin-top: 10px; color: #666; }
+
+        /* --- NEW: JAR OF FIREFLIES --- */
+        .firefly-jar { width: 100%; height: 200px; background: #1a1a1a; border-radius: 12px; position: relative; cursor: pointer; overflow: hidden; }
+        .firefly { position: absolute; width: 4px; height: 4px; background: #fffec4; border-radius: 50%; box-shadow: 0 0 8px #fffec4; }
+
+        /* --- NEW: WAX SEAL --- */
+        .seal-zone { border: 2px dashed #ccc; height: 100px; display: flex; justify-content: center; align-items: center; margin-top: 20px; border-radius: 8px; }
+        .seal-button { width: 60px; height: 60px; background: #8b0000; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; color: #d4af37; font-family: 'Great Vibes'; font-size: 1.5rem; transition: transform 0.3s; }
+        .seal-button:active { transform: scale(0.9); }
+
+        /* --- NEW: SAND WRITING --- */
+        #sand-canvas { width: 100%; height: 200px; background: #e3c9a6; border-radius: 8px; cursor: url('https://cdn-icons-png.flaticon.com/32/3070/3070103.png'), auto; }
+
+        /* --- NEW: DREAM WEAVER --- */
+        .dream-tags { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 20px; }
+        .dream-tag { padding: 5px 15px; border: 1px solid var(--gold); border-radius: 20px; cursor: pointer; transition: 0.4s; font-family: 'Dancing Script'; font-size: 1.4rem; }
+        .dream-tag:hover { background: var(--gold); color: white; transform: scale(1.3); box-shadow: 0 0 20px rgba(212, 175, 55, 0.5); }
+
+        @keyframes pulse { to { transform: scale(1.1); } }
+
+        /* UI Controls */
+        .controls { position: fixed; bottom: 30px; left: 30px; z-index: 1000; display: flex; flex-direction: column; gap: 10px; }
+        .btn-ui { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 8px 15px; border-radius: 20px; font-size: 0.7rem; letter-spacing: 1px; cursor: pointer; backdrop-filter: blur(5px); }
+
+        @media (max-width: 700px) {
+            .paper { padding: 40px 20px; }
+            .handwriting { font-size: 1.6rem; }
+            .envelope-container { width: 320px; height: 210px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="overlay vignette"></div>
+    <div class="overlay film-grain"></div>
+    <div class="overlay light-leak"></div>
+    
+    <canvas id="ambient-canvas"></canvas>
+    <div id="cursor"></div>
+
+    <div class="controls">
+        <button class="btn-ui" id="toggleAmb">MUTE ATMOSPHERE</button>
+        <button class="btn-ui" id="toggleRain">TOGGLE PETAL RAIN</button>
+    </div>
+
+    <!-- STAGE 1: ENVELOPE -->
+    <div id="viewport">
+        <div class="envelope-container" id="envContainer">
+            <div class="envelope" id="env">
+                <div class="flap"></div>
+                <div class="pocket"></div>
+                <div class="envelope-text">Dearest Ria</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STAGE 2: LONG LETTER -->
+    <div id="letter-stage">
+        <div class="paper" id="paperBody">
+            <div id="textFlow">
+                <h1 class="handwriting" style="font-size: 3.5rem; text-align: center; margin-bottom: 60px;">Hello, Ria.</h1>
+                
+                <p class="handwriting">I've spent time thinking about how to build this—not just with lines of code, but with feelings that usually stay hidden in the margins of everyday life.</p>
+                
+                <p class="handwriting">You are a rare kind of person, Ria. Someone who makes the world feel a bit more quiet, a bit more thoughtful, and a whole lot brighter just by existing in it.</p>
+
+                <div class="poem-section">
+                    In the quiet hum of digital space,<br>
+                    I carved a corner, a gentle place.<br>
+                    No clocks that tick, no heavy air,<br>
+                    Just words for you, a silent prayer.
+                </div>
+
+                <p class="handwriting">I call you <b>Betu</b> because it represents a specific kind of warmth. It's a reminder that you are cherished, protected, and deeply appreciated.</p>
+
+                <!-- GAME 1: SCRAMBLE -->
+                <div class="game-card">
+                    <div class="game-title">The Scrambled Thought</div>
+                    <div class="scramble-box" id="scrambleContainer"></div>
+                </div>
+
+                <!-- NEW: COMPASS -->
+                <p class="handwriting">Sometimes we lose our way in the noise of the world. Rotate the compass below to find your true North.</p>
+                <div class="game-card">
+                    <div class="game-title">The Inner Compass</div>
+                    <div class="compass-wrap">
+                        <div class="compass" id="compass">
+                            <div class="needle"></div>
+                        </div>
+                    </div>
+                    <div class="compass-val" id="compassMsg">Rotate to align with the Heart</div>
+                </div>
+
+                <p class="handwriting">Words are like ink—messy, but expressive. I've left a blank canvas here for you to paint your own silent thoughts.</p>
+
+                <!-- GAME: INK BLOT -->
+                <div class="game-card">
+                    <div class="game-title">The Ink Blot Gallery</div>
+                    <canvas id="ink-blot-canvas"></canvas>
+                    <p style="font-size: 0.7rem; text-align: center; margin-top: 10px; opacity: 0.5;">(Click and drag to leave your mark)</p>
+                </div>
+
+                <!-- NEW: FIREFLIES -->
+                <p class="handwriting">The darkest nights often hold the brightest secrets. Click the jar below to release the light.</p>
+                <div class="game-card">
+                    <div class="game-title">The Jar of Fireflies</div>
+                    <div class="firefly-jar" id="fireflyJar"></div>
+                    <p id="jarCount" style="text-align:center; font-size: 0.8rem; margin-top:10px; color:#aaa;">Fireflies released: 0</p>
+                </div>
+
+                <p class="handwriting">You once mentioned that the stars feel like home. So, I brought some down here for you. Try to connect them below.</p>
+
+                <!-- GAME 2: CONSTELLATION -->
+                <div class="game-card">
+                    <div class="game-title">Connect the Stars</div>
+                    <div id="constellation-game">
+                        <canvas id="const-canvas" style="position: absolute; top:0; left:0; pointer-events:none;"></canvas>
+                    </div>
+                </div>
+
+                <!-- NEW: SAND WRITING -->
+                <p class="handwriting">Some moments are fleeting, like writing on a shore. This sand will remember your touch, if only for a second.</p>
+                <div class="game-card">
+                    <div class="game-title">The Shore of Memories</div>
+                    <canvas id="sand-canvas"></canvas>
+                </div>
+
+                <div class="poem-section">
+                    Your laughter is the golden light,<br>
+                    That breaks the shadow of the night.<br>
+                    A story written in the stars,<br>
+                    Healing every hidden scar.
+                </div>
+
+                <!-- GAME: MELODY SPHERES -->
+                <p class="handwriting">Each sphere below carries a note from the melody of our conversations.</p>
+                <div class="game-card">
+                    <div class="game-title">The Echoing Spheres</div>
+                    <div class="melody-container">
+                        <div class="sphere" data-freq="261.63">C</div>
+                        <div class="sphere" data-freq="329.63">E</div>
+                        <div class="sphere" data-freq="392.00">G</div>
+                        <div class="sphere" data-freq="523.25">C2</div>
+                    </div>
+                </div>
+
+                <!-- NEW: DREAM WEAVER -->
+                <p class="handwriting">Hover over these thoughts, Ria. Watch how they grow when they are given attention.</p>
+                <div class="game-card">
+                    <div class="game-title">The Dream Weaver</div>
+                    <div class="dream-tags">
+                        <span class="dream-tag">Joy</span>
+                        <span class="dream-tag">Peace</span>
+                        <span class="dream-tag">Laughter</span>
+                        <span class="dream-tag">Growth</span>
+                        <span class="dream-tag">Presence</span>
+                        <span class="dream-tag">Ria</span>
+                    </div>
+                </div>
+
+                <p class="handwriting">Life is often too fast, but here, everything moves at your pace. Collect the flowers below to reveal the secret qualities I see in you.</p>
+
+                <!-- GAME 3: FLOWER COLLECTOR -->
+                <div class="game-card">
+                    <div class="game-title">The Dried Flower Garden</div>
+                    <div class="flower-bed" id="flowerBed">
+                        <span class="flower" data-msg="Endless Patience">🌸</span>
+                        <span class="flower" data-msg="Infinite Grace">🌻</span>
+                        <span class="flower" data-msg="Pure Kindness">🌺</span>
+                        <span class="flower" data-msg="Quiet Magic">🌷</span>
+                    </div>
+                    <div id="flowerMsg" style="text-align: center; margin-top: 20px; font-family: 'Lora'; min-height: 24px;"></div>
+                </div>
+
+                <!-- FEATURE: POLAROID SCRATCH -->
+                <p class="handwriting">Wipe the dust away to see what's hidden in the snapshot.</p>
+                <div class="game-card">
+                    <div class="game-title">The Hidden Snapshot</div>
+                    <div class="polaroid">
+                        <div class="scratch-area">
+                            <div style="position:absolute; inset:0; display:flex; justify-content:center; align-items:center; background:#eee; color:#333; font-family:'Playfair Display'; font-style:italic; padding:20px; text-align:center; font-size:1.5rem;">
+                                Your Presence is a Gift.
+                            </div>
+                            <canvas id="polaroid-scratch" style="position:absolute; top:0; left:0;"></canvas>
+                        </div>
+                        <div class="polaroid-caption">Captured in time.</div>
+                    </div>
+                </div>
+
+                <p class="handwriting">This is my sincere promise to you: that you will always have a space like this. A space where you are seen, where you are valued, and where you are enough.</p>
+
+                <!-- NEW: WAX SEAL -->
+                <div style="text-align: center; margin-top: 40px;">
+                    <p class="handwriting">Finally, sign the letter with your own mark.</p>
+                    <div class="seal-zone" id="sealDrop">
+                        <div class="seal-button" id="sealBtn">R</div>
+                    </div>
+                </div>
+
+                <div class="handwriting" style="text-align: right; margin-top: 60px;">
+                    Stay amazing, Betu.<br>
+                    <span style="font-size: 1.5rem; opacity: 0.7;">Yours, always.</span>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 100px;">
+                <button onclick="foldLetter()" style="background: none; border: 1px solid var(--ink); padding: 12px 30px; font-family: 'Playfair Display'; cursor: pointer; text-transform: uppercase; letter-spacing: 2px;">Close the Chapter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio Placeholders -->
+    <audio id="sfx-paper" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+
+    <script>
+        // --- Core Elements ---
+        const cursor = document.getElementById('cursor');
+        const envContainer = document.getElementById('envContainer');
+        const letterStage = document.getElementById('letter-stage');
+        const paperBody = document.getElementById('paperBody');
+        const paperSfx = document.getElementById('sfx-paper');
+        
+        // --- Cursor Animation ---
+        window.addEventListener('mousemove', (e) => {
+            cursor.style.transform = `translate(${e.clientX - 12}px, ${e.clientY - 12}px)`;
+        });
+
+        // --- Stage 1: Envelope Logic ---
+        envContainer.addEventListener('click', () => {
+            paperSfx.play().catch(() => {});
+            document.getElementById('env').classList.add('open');
+            
+            setTimeout(() => {
+                envContainer.style.transform = 'translateY(-100vh) scale(0.5) rotate(-10deg)';
+                envContainer.style.opacity = '0';
+                
+                setTimeout(() => {
+                    document.getElementById('viewport').style.display = 'none';
+                    letterStage.style.display = 'flex';
+                    window.scrollTo(0, 0);
+                    setTimeout(() => {
+                        letterStage.style.opacity = '1';
+                        observeText();
+                        initAllGames();
+                    }, 100);
+                }, 800);
+            }, 1200);
+        });
+
+        function observeText() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.handwriting').forEach(el => observer.observe(el));
+        }
+
+        // --- AMBIENT & RAIN ---
+        const amb = document.getElementById('ambient-canvas');
+        const actx = amb.getContext('2d');
+        let particles = [];
+        let rainActive = false;
+
+        function resizeAmb() { amb.width = window.innerWidth; amb.height = window.innerHeight; }
+        window.addEventListener('resize', resizeAmb);
+        resizeAmb();
+
+        class Particle {
+            constructor(type = 'dust') {
+                this.type = type;
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * amb.width;
+                this.y = this.type === 'rain' ? -20 : Math.random() * amb.height;
+                this.size = Math.random() * (this.type === 'rain' ? 8 : 2) + 0.5;
+                this.speedX = (Math.random() - 0.5) * 1;
+                this.speedY = this.type === 'rain' ? (Math.random() * 2 + 1) : (Math.random() - 0.5) * 0.5;
+                this.opacity = Math.random() * 0.5;
+                this.angle = Math.random() * 360;
+                this.spin = (Math.random() - 0.5) * 2;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if(this.type === 'rain') {
+                    this.angle += this.spin;
+                    if(this.y > amb.height) this.reset();
+                } else {
+                    if (this.x > amb.width) this.x = 0;
+                    if (this.x < 0) this.x = amb.width;
+                    if (this.y > amb.height) this.y = 0;
+                    if (this.y < 0) this.y = amb.height;
+                }
+            }
+            draw() {
+                actx.save();
+                actx.translate(this.x, this.y);
+                if(this.type === 'rain') {
+                    actx.rotate(this.angle * Math.PI / 180);
+                    actx.fillStyle = `rgba(255, 183, 197, ${this.opacity})`; // Petal color
+                    actx.beginPath();
+                    actx.ellipse(0, 0, this.size, this.size/2, 0, 0, Math.PI * 2);
+                    actx.fill();
+                } else {
+                    actx.fillStyle = `rgba(212, 175, 55, ${this.opacity})`;
+                    actx.beginPath();
+                    actx.arc(0, 0, this.size, 0, Math.PI * 2);
+                    actx.fill();
+                }
+                actx.restore();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < 100; i++) particles.push(new Particle('dust'));
+        }
+
+        function animate() {
+            actx.clearRect(0, 0, amb.width, amb.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        initParticles();
+        animate();
+
+        document.getElementById('toggleRain').onclick = () => {
+            rainActive = !rainActive;
+            if(rainActive) {
+                for(let i=0; i<40; i++) particles.push(new Particle('rain'));
+            } else {
+                particles = particles.filter(p => p.type !== 'rain');
+            }
+        };
+
+        // --- MINI GAMES INITIALIZATION ---
+        function initAllGames() {
+            initScramble();
+            initConstellation();
+            initFlowers();
+            initInkBlot();
+            initMelody();
+            initPolaroid();
+            initCompass();
+            initFireflies();
+            initSand();
+            initSeal();
+        }
+
+        // 1. Scramble
+        function initScramble() {
+            const container = document.getElementById('scrambleContainer');
+            if (container.children.length > 0) return;
+            const words = ["You", "are", "the", "grace", "in", "every", "moment"];
+            const shuffled = [...words].sort(() => Math.random() - 0.5);
+            shuffled.forEach(w => {
+                const el = document.createElement('div');
+                el.className = 'word-token';
+                el.innerText = w;
+                el.draggable = true;
+                el.addEventListener('dragstart', () => el.classList.add('dragging'));
+                el.addEventListener('dragend', () => el.classList.remove('dragging'));
+                container.appendChild(el);
+            });
+            container.addEventListener('dragover', e => {
+                e.preventDefault();
+                const dragging = document.querySelector('.dragging');
+                const afterElement = getDragAfterElement(container, e.clientX);
+                if (afterElement == null) container.appendChild(dragging);
+                else container.insertBefore(dragging, afterElement);
+            });
+        }
+        function getDragAfterElement(container, x) {
+            const draggables = [...container.querySelectorAll('.word-token:not(.dragging)')];
+            return draggables.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = x - box.left - box.width / 2;
+                if (offset < 0 && offset > closest.offset) return { offset, element: child };
+                else return closest;
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // 2. Compass
+        function initCompass() {
+            const compass = document.getElementById('compass');
+            const msg = document.getElementById('compassMsg');
+            let isDragging = false;
+            let startAngle = 0;
+            let currentRotation = 0;
+
+            compass.onmousedown = (e) => { isDragging = true; startAngle = Math.atan2(e.clientY - compass.getBoundingClientRect().top - 75, e.clientX - compass.getBoundingClientRect().left - 75); };
+            window.onmouseup = () => isDragging = false;
+            window.onmousemove = (e) => {
+                if(!isDragging) return;
+                const angle = Math.atan2(e.clientY - compass.getBoundingClientRect().top - 75, e.clientX - compass.getBoundingClientRect().left - 75);
+                currentRotation = angle * (180/Math.PI);
+                compass.style.transform = `rotate(${currentRotation}deg)`;
+                if(Math.abs(currentRotation + 90) < 10) {
+                    msg.innerText = "You found North. My heart is always in this direction.";
+                    msg.style.color = "var(--gold)";
+                }
+            };
+        }
+
+        // 3. Ink Blot
+        function initInkBlot() {
+            const canvas = document.getElementById('ink-blot-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.strokeStyle = "rgba(26, 42, 58, 0.7)";
+            ctx.lineWidth = 20;
+            ctx.lineCap = 'round';
+            let drawing = false;
+            canvas.onmousedown = () => drawing = true;
+            canvas.onmouseup = () => drawing = false;
+            canvas.onmousemove = (e) => {
+                if(!drawing) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 1, y + 1); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(canvas.width - x, y); ctx.lineTo(canvas.width - x + 1, y + 1); ctx.stroke();
+            };
+        }
+
+        // 4. Fireflies
+        function initFireflies() {
+            const jar = document.getElementById('fireflyJar');
+            const counter = document.getElementById('jarCount');
+            let released = 0;
+            jar.onclick = (e) => {
+                released++;
+                counter.innerText = `Fireflies released: ${released}`;
+                const fly = document.createElement('div');
+                fly.className = 'firefly';
+                fly.style.left = e.offsetX + 'px';
+                fly.style.top = e.offsetY + 'px';
+                jar.appendChild(fly);
+                
+                const anim = fly.animate([
+                    { transform: 'translate(0,0)', opacity: 1 },
+                    { transform: `translate(${(Math.random()-0.5)*200}px, -200px)`, opacity: 0 }
+                ], { duration: 2000 + Math.random()*2000 });
+                anim.onfinish = () => fly.remove();
+            };
+        }
+
+        // 5. Constellation
+        function initConstellation() {
+            const board = document.getElementById('constellation-game');
+            const canvas = document.getElementById('const-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = board.offsetWidth; canvas.height = board.offsetHeight;
+            const starCount = 8;
+            let points = [];
+            let connections = [];
+            for(let i=0; i<starCount; i++) {
+                const p = { x: 50 + Math.random() * (canvas.width - 100), y: 50 + Math.random() * (canvas.height - 100) };
+                points.push(p);
+                const el = document.createElement('div');
+                el.className = 'star-point';
+                el.style.left = p.x - 3 + 'px'; el.style.top = p.y - 3 + 'px';
+                el.onclick = () => { if(last) connections.push([last, p]); last = p; redraw(); };
+                board.appendChild(el);
+            }
+            let last = null;
+            function redraw() {
+                ctx.clearRect(0,0,canvas.width, canvas.height);
+                ctx.strokeStyle = "rgba(255,255,255,0.4)";
+                connections.forEach(c => { ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); ctx.lineTo(c[1].x, c[1].y); ctx.stroke(); });
+            }
+        }
+
+        // 6. Sand Writing
+        function initSand() {
+            const canvas = document.getElementById('sand-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight;
+            let writing = false;
+            canvas.onmousedown = () => writing = true;
+            canvas.onmouseup = () => writing = false;
+            canvas.onmousemove = (e) => {
+                if(!writing) return;
+                const rect = canvas.getBoundingClientRect();
+                ctx.fillStyle = 'rgba(210, 180, 140, 0.2)';
+                ctx.beginPath();
+                ctx.arc(e.clientX - rect.left, e.clientY - rect.top, 10, 0, Math.PI * 2);
+                ctx.fill();
+            };
+            // Slow fade effect
+            setInterval(() => {
+                ctx.fillStyle = 'rgba(227, 201, 166, 0.05)';
+                ctx.fillRect(0,0,canvas.width, canvas.height);
+            }, 100);
+        }
+
+        // 7. Melody
+        function initMelody() {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            document.querySelectorAll('.sphere').forEach(s => {
+                s.onclick = () => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.frequency.setValueAtTime(parseFloat(s.dataset.freq), audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.5);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(); osc.stop(audioCtx.currentTime + 1.5);
+                };
+            });
+        }
+
+        // 8. Flowers
+        function initFlowers() {
+            const msgBox = document.getElementById('flowerMsg');
+            let count = 0;
+            document.querySelectorAll('.flower').forEach(f => {
+                f.onclick = () => {
+                    if(!f.classList.contains('collected')) {
+                        f.classList.add('collected');
+                        msgBox.innerText = `Found: ${f.dataset.msg}`;
+                        if(++count === 4) msgBox.innerText = "Every petal blooms for Ria.";
+                    }
+                };
+            });
+        }
+
+        // 9. Polaroid
+        function initPolaroid() {
+            const canvas = document.getElementById('polaroid-scratch');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 250; canvas.height = 250;
+            ctx.fillStyle = '#444'; ctx.fillRect(0,0,250,250);
+            ctx.globalCompositeOperation = 'destination-out';
+            let s = false;
+            canvas.onmousedown = () => s = true; canvas.onmouseup = () => s = false;
+            canvas.onmousemove = (e) => {
+                if(!s) return;
+                const r = canvas.getBoundingClientRect();
+                ctx.beginPath(); ctx.arc(e.clientX - r.left, e.clientY - r.top, 25, 0, Math.PI*2); ctx.fill();
+            };
+        }
+
+        // 10. Seal
+        function initSeal() {
+            const btn = document.getElementById('sealBtn');
+            btn.onclick = () => {
+                btn.style.transform = 'scale(1.5)';
+                btn.style.boxShadow = '0 0 30px rgba(139, 0, 0, 0.8)';
+                setTimeout(() => { btn.style.transform = 'scale(1)'; }, 300);
+            };
+        }
+
+        function foldLetter() {
+            paperBody.style.transform = "rotateX(90deg) scale(0.8)";
+            paperBody.style.opacity = "0";
+            letterStage.style.opacity = "0";
+            setTimeout(() => {
+                document.body.innerHTML = `
+                    <div style="height:100vh; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#000; color:#fff; font-family:'Playfair Display'; text-align:center; padding: 20px;">
+                        <h2 style="font-weight:100; font-style:italic; letter-spacing:4px; animation: glow 4s infinite alternate;">"Goodnight, Betu."</h2>
+                        <p style="margin-top:20px; opacity:0.5; font-size:0.8rem;">The stars will keep this safe for you.</p>
+                    </div>
+                    <style> @keyframes glow { from { text-shadow: 0 0 5px #fff; } to { text-shadow: 0 0 20px var(--gold); } } </style>
+                `;
+            }, 1500);
+        }
+
+        document.getElementById('toggleAmb').onclick = function() {
+            this.innerText = this.innerText.includes("MUTE") ? "UNMUTE ATMOSPHERE" : "MUTE ATMOSPHERE";
+        };
+    </script>
+</body>
+</html>
